@@ -60,6 +60,7 @@
               ref="activeChild"
               :tenant="tenant"
               :apps="apps"
+              :webhooks="webhooks"
               :workflow="workflow"
               :roles="roles"
               :challenges="verificationChallenges"
@@ -67,6 +68,7 @@
               :has-unsaved-changes="hasUnsavedChanges"
               @update:tenant="onUpdateTenant"
               @update:apps="onUpdateApps"
+              @update:webhooks="onUpdateWebhooks"
               @update:workflow="onUpdateWorkflow"
               @update:challenges="onUpdateChallenges"
               @open-receipt-template="openReceiptTemplate"
@@ -171,6 +173,11 @@ import {
   createLockAndAccessAppDefaults,
   findTenantApp,
 } from "@/utilities/access-apps";
+import {
+  applicationsForSave,
+  webhooksOf,
+} from "@/utilities/tenant-applications";
+import TenantEditWebhooks from "@/components/Tenant/Edit/TenantEditWebhooks.vue";
 
 export default {
   name: "TenantOverview",
@@ -194,6 +201,7 @@ export default {
     TenantEditLegal,
     TenantEditReadiness,
     TenantEditSupervision,
+    TenantEditWebhooks,
   },
   mixins: [unsavedChangesGuard],
   provide() {
@@ -265,6 +273,12 @@ export default {
           comp: "TenantEditCatalog",
         },
         {
+          key: "webhooks",
+          label: this.$t("tenant.webhooks.tab"),
+          icon: "mdi-webhook",
+          comp: "TenantEditWebhooks",
+        },
+        {
           key: "legal",
           label: "Rechtliches",
           icon: "mdi-scale-balance",
@@ -289,6 +303,7 @@ export default {
       originalSnapshot: null,
       tenant: {},
       apps: {},
+      webhooks: [],
       workflow: {
         active: false,
         states: [],
@@ -385,6 +400,7 @@ export default {
         JSON.stringify({
           tenant: this.tenant,
           apps: this.apps,
+          webhooks: this.webhooks,
           workflow: this.workflow,
           verificationChallenges: this.verificationChallenges,
         }) !== this.originalSnapshot
@@ -473,6 +489,7 @@ export default {
         this.originalSnapshot = JSON.stringify({
           tenant: this.tenant,
           apps: this.apps,
+          webhooks: this.webhooks,
           workflow: this.workflow,
           verificationChallenges: this.verificationChallenges,
           catalog: this.catalog,
@@ -494,9 +511,14 @@ export default {
       // Schließsysteme" gepflegt; hier werden sie nur unverändert
       // mitgespeichert.
       this.apps = map;
+      this.webhooks = webhooksOf(existing);
     },
     replaceApps() {
-      this.tenant.applications = Object.values(this.apps);
+      this.tenant.applications = applicationsForSave(
+        this.tenant.applications,
+        this.apps,
+        this.webhooks
+      );
     },
     async fetchWorkflow() {
       const data = await ApiWorkflowService.getWorkflow(this.tenant.id);
@@ -527,6 +549,9 @@ export default {
     },
     onUpdateApps(next) {
       this.apps = { ...this.apps, ...next };
+    },
+    onUpdateWebhooks(next) {
+      this.webhooks = next;
     },
     onUpdateWorkflow(next) {
       this.workflow = { ...this.workflow, ...next };
@@ -624,6 +649,7 @@ export default {
         this.originalSnapshot = JSON.stringify({
           tenant: this.tenant,
           apps: this.apps,
+          webhooks: this.webhooks,
           workflow: this.workflow,
           verificationChallenges: this.verificationChallenges,
         });
